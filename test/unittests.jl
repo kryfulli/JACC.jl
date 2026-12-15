@@ -1316,3 +1316,37 @@ end
         @test s == FloatType(M * N)
     end
 end
+
+@testset "events" begin
+    N = 1024
+    x = JACC.zeros(FloatType, N)
+    s = JACC.create_stream()
+    t = JACC.create_stream()
+    a = JACC.create_event()
+    b = JACC.create_event()
+    w = JACC.create_event(; timing = false)
+
+    function fill_two(i, x)
+        @inbounds x[i] = 2
+    end
+    function add_one(i, x)
+        @inbounds x[i] += 1
+    end
+    spec_s = JACC.launch_spec(; stream = s, sync = false)
+    spec_t = JACC.launch_spec(; stream = t, sync = false)
+
+    @test JACC.record_event(a, s) === a
+    JACC.parallel_for(spec_s, N, fill_two, x)
+    JACC.record_event(b, s)
+    JACC.record_event(w, s)
+    # t's kernel must see s's write: ordered by the event, not by the host.
+    JACC.stream_wait_event(t, w)
+    JACC.parallel_for(spec_t, N, add_one, x)
+    done = JACC.record_event(JACC.create_event(; timing = false), t)
+    JACC.event_synchronize(done)
+    JACC.event_synchronize(b)
+    @test all(==(3), JACC.to_host(x))
+    dt = JACC.event_elapsed(a, b)
+    @test dt isa Float64
+    @test dt >= 0
+end

@@ -17,6 +17,7 @@ include("array.jl")
 include("blas.jl")
 include("multi.jl")
 include("async.jl")
+include("events.jl")
 include("experimental/experimental.jl")
 
 export array_type, array
@@ -26,6 +27,8 @@ export parallel_for, parallel_reduce
 export shared
 export LaunchSpec
 export synchronize
+export create_event, record_event, stream_wait_event, event_synchronize,
+       event_elapsed
 
 public zeros, ones, fill
 public to_device, to_host, transfer!

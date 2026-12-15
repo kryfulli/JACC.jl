@@ -20,6 +20,29 @@ function JACC.synchronize(::CUDABackend; stream = default_stream())
     CUDA.synchronize(stream)
 end
 
+# Native events (src/events.jl): device timestamps and device-side stream
+# ordering (cuStreamWaitEvent, no host block).
+function JACC.create_event(::CUDABackend; timing::Bool = true)
+    CUDA.CuEvent(timing ? CUDA.EVENT_DEFAULT : CUDA.EVENT_DISABLE_TIMING)
+end
+
+function JACC.record_event(ev::CUDA.CuEvent, stream::CUDA.CuStream)
+    CUDA.record(ev, stream)
+    return ev
+end
+
+function JACC.stream_wait_event(stream::CUDA.CuStream, ev::CUDA.CuEvent)
+    CUDA.wait(ev, stream)
+    return nothing
+end
+
+function JACC.event_synchronize(ev::CUDA.CuEvent)
+    CUDA.synchronize(ev)
+    return nothing
+end
+
+JACC.event_elapsed(a::CUDA.CuEvent, b::CUDA.CuEvent) = Float64(CUDA.elapsed(a, b))
+
 @inline function _max_shmem_size(kernel)
     maxShmem = attribute(device(), CUDA.DEVICE_ATTRIBUTE_MAX_SHARED_MEMORY_PER_BLOCK)
     shmemUsedByKernel = CUDA.memory(kernel).shared
