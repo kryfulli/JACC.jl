@@ -34,7 +34,8 @@ end
     return @oneapi name=kname launch=false kernel_function(args...)
 end
 
-function JACC.parallel_for(f, ::oneAPIBackend, N::Integer, x...; name = nothing)
+function JACC.parallel_for(f, ::oneAPIBackend, N::Integer, x...; name = nothing,
+        maxregs = nothing)   # CUDA only (register cap), ignored here
     kernel = _make_kernel(name, _parallel_for_oneapi, N, f, x...)
     config_items = div(oneAPI.launch_configuration(kernel), 2)
     items = min(N, config_items, 256)
@@ -44,7 +45,8 @@ function JACC.parallel_for(f, ::oneAPIBackend, N::Integer, x...; name = nothing)
 end
 
 function JACC.parallel_for(
-        f, spec::LaunchSpec{oneAPIBackend}, N::Integer, x...; name = nothing)
+        f, spec::LaunchSpec{oneAPIBackend}, N::Integer, x...; name = nothing,
+        maxregs = nothing)   # CUDA only (register cap), ignored here
     kernel = _make_kernel(name, _parallel_for_oneapi, N, f, x...)
     if spec.threads == 0
         maxItems = oneAPI.launch_configuration(kernel)

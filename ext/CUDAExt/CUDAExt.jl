@@ -51,21 +51,30 @@ end
 
 @inline _kernel_args(args...) = cudaconvert.((args))
 
-@inline function _make_kernel(kernel_function, kargs, ::Nothing)
+# `maxregs`: cap on the registers per thread (ptxas --maxrregcount), e.g. to
+# reach the next occupancy step; `nothing` leaves the choice to ptxas.
+@inline _regs_kw(::Nothing) = (;)
+@inline _regs_kw(maxregs::Integer) = (; maxregs = Int(maxregs))
+
+@inline function _make_kernel(kernel_function, kargs, ::Nothing,
+        maxregs = nothing)
     p_tt = Tuple{Core.Typeof.(kargs)...}
-    return cufunction(kernel_function, p_tt)
+    return cufunction(kernel_function, p_tt; _regs_kw(maxregs)...)
 end
 
-@inline function _make_kernel(kernel_function, kargs, kname::AbstractString)
+@inline function _make_kernel(kernel_function, kargs, kname::AbstractString,
+        maxregs = nothing)
     if isdigit(first(kname))
         kname = "k_" * kname
     end
     p_tt = Tuple{Core.Typeof.(kargs)...}
-    return cufunction(kernel_function, p_tt; name = kname)
+    return cufunction(kernel_function, p_tt; name = kname,
+        _regs_kw(maxregs)...)
 end
 
-@inline function _kernel_maxshmem(kernel_function, kargs, kname)
-    p_kernel = _make_kernel(kernel_function, kargs, kname)
+@inline function _kernel_maxshmem(kernel_function, kargs, kname,
+        maxregs = nothing)
+    p_kernel = _make_kernel(kernel_function, kargs, kname, maxregs)
     return (p_kernel, _max_shmem_size(p_kernel))
 end
 
@@ -74,9 +83,11 @@ end
     return (p_kernel, CUDA.launch_configuration(p_kernel.fun).threads)
 end
 
-function JACC.parallel_for(f, ::CUDABackend, N::Integer, x...; name = nothing)
+function JACC.parallel_for(f, ::CUDABackend, N::Integer, x...; name = nothing,
+        maxregs = nothing)
     kargs = _kernel_args(N, f, x...)
-    kernel, shmem_size = _kernel_maxshmem(_parallel_for_cuda, kargs, name)
+    kernel, shmem_size = _kernel_maxshmem(_parallel_for_cuda, kargs, name,
+        maxregs)
     config = CUDA.launch_configuration(kernel.fun; shmem = shmem_size)
     threads = min(N, config.threads)
     blocks = cld(N, threads)
@@ -117,12 +128,13 @@ data), only the compiled kernel object is invariant across calls on the
 same spec.
 """
 function JACC.parallel_for(f, spec::LaunchSpec{CUDABackend}, N::Integer, x...;
-        name = nothing)
+        name = nothing, maxregs = nothing)
     kargs = _kernel_args(N, f, x...)
     p_tt = Tuple{Core.Typeof.(kargs)...}
     kernel = spec.kernel
     if !(kernel isa CUDA.HostKernel{typeof(_parallel_for_cuda), p_tt})
-        kernel, shmem_size = _kernel_maxshmem(_parallel_for_cuda, kargs, name)
+        kernel, shmem_size = _kernel_maxshmem(_parallel_for_cuda, kargs, name,
+            maxregs)
         spec.kernel = kernel
         if spec.shmem_size < 0
             spec.shmem_size = shmem_size

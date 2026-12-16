@@ -31,7 +31,8 @@ end
     @metal name=kname threads=threads groups=groups f(args...)
 end
 
-function JACC.parallel_for(f, ::MetalBackend, N::Integer, x...; name = nothing)
+function JACC.parallel_for(f, ::MetalBackend, N::Integer, x...; name = nothing,
+        maxregs = nothing)   # CUDA only (register cap), ignored here
     max_threads_per_group = _kernel_maxthreads(N, f, x)
     threads = min(N, max_threads_per_group)
     groups = cld(N, threads)
@@ -70,7 +71,8 @@ function JACC.parallel_for(
 end
 
 function JACC.parallel_for(
-        f, spec::LaunchSpec{MetalBackend}, N::Integer, x...; name = nothing)
+        f, spec::LaunchSpec{MetalBackend}, N::Integer, x...; name = nothing,
+        maxregs = nothing)   # CUDA only (register cap), ignored here
     max_threads_per_group = _kernel_maxthreads(N, f, x)
     if spec.threads == 0
         maxItems = max_threads_per_group

@@ -52,7 +52,8 @@ end
     return (p_kernel, AMDGPU.launch_configuration(p_kernel).groupsize)
 end
 
-function JACC.parallel_for(f, ::AMDGPUBackend, N::Integer, x...; name = nothing)
+function JACC.parallel_for(f, ::AMDGPUBackend, N::Integer, x...; name = nothing,
+        maxregs = nothing)   # CUDA only (register cap), ignored here
     kargs = _kernel_args(N, f, x...)
     kernel, shmem_size = _kernel_maxshmem(_parallel_for_amdgpu, kargs, name)
     config = AMDGPU.launch_configuration(kernel; shmem = shmem_size)
@@ -63,7 +64,8 @@ function JACC.parallel_for(f, ::AMDGPUBackend, N::Integer, x...; name = nothing)
 end
 
 function JACC.parallel_for(
-        f, spec::LaunchSpec{AMDGPUBackend}, N::Integer, x...; name = nothing)
+        f, spec::LaunchSpec{AMDGPUBackend}, N::Integer, x...; name = nothing,
+        maxregs = nothing)   # CUDA only (register cap), ignored here
     kargs = _kernel_args(N, f, x...)
     kernel, shmem_size = _kernel_maxshmem(_parallel_for_amdgpu, kargs, name)
     if spec.shmem_size < 0
