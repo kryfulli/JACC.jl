@@ -1317,6 +1317,22 @@ end
     end
 end
 
+@testset "stream priority" begin
+    N = 256
+    x = JACC.zeros(FloatType, N)
+    function add_one_p(i, x)
+        @inbounds x[i] += 1
+    end
+    for p in (nothing, 0, -1, 1)
+        s = JACC.create_stream(; priority = p)
+        spec = JACC.launch_spec(; stream = s, sync = false)
+        JACC.parallel_for(spec, N, add_one_p, x)
+        JACC.event_synchronize(
+            JACC.record_event(JACC.create_event(; timing = false), s))
+    end
+    @test all(==(4), JACC.to_host(x))
+end
+
 @testset "events" begin
     N = 1024
     x = JACC.zeros(FloatType, N)

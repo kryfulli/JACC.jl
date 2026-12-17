@@ -44,8 +44,9 @@ default_stream() = default_stream(default_backend())
 Create a new backend stream. `priority` is an optional, backend-defined hint
 used to bias hardware scheduling between concurrently-running kernels on
 different streams (lower numeric value = higher priority, matching CUDA's own
-convention) — currently only honored on the CUDA backend
-(`CUDA.CuStream(; priority)`, i.e. `cuStreamCreateWithPriority`); every other
+convention) — honored on CUDA (`CUDA.CuStream(; priority)`, i.e.
+`cuStreamCreateWithPriority`) and AMDGPU (`AMDGPU.HIPStream(level)`, three
+levels: negative -> `:high`, 0 -> `:normal`, positive -> `:low`); every other
 backend accepts and silently ignores it, so code that sets `priority` runs
 unchanged (just without the scheduling hint) on backends that don't support
 the concept.

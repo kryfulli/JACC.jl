@@ -16,7 +16,14 @@ default_stream() = AMDGPU.stream()
 
 JACC.default_stream(::AMDGPUBackend) = default_stream()
 
-JACC.create_stream(::AMDGPUBackend; priority = nothing) = AMDGPU.HIPStream()
+# `priority` follows the CUDA convention (lower = higher priority, 0 =
+# default). HIP exposes three levels, so any negative value maps to :high
+# and any positive one to :low.
+function JACC.create_stream(::AMDGPUBackend; priority = nothing)
+    level = (priority === nothing || priority == 0) ? :normal :
+            priority < 0 ? :high : :low
+    return AMDGPU.HIPStream(level)
+end
 
 # Native events (src/events.jl): device timestamps and device-side stream
 # ordering (hipStreamWaitEvent, no host block). A HIPEvent carries the
