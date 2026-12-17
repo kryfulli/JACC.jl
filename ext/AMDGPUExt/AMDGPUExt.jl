@@ -18,6 +18,35 @@ JACC.default_stream(::AMDGPUBackend) = default_stream()
 
 JACC.create_stream(::AMDGPUBackend; priority = nothing) = AMDGPU.HIPStream()
 
+# Native events (src/events.jl): device timestamps and device-side stream
+# ordering (hipStreamWaitEvent, no host block). A HIPEvent carries the
+# stream it records on, so record_event points it at the requested stream
+# first; the event is created unrecorded.
+function JACC.create_event(::AMDGPUBackend; timing::Bool = true)
+    AMDGPU.HIP.HIPEvent(default_stream(); do_record = false, timing = timing)
+end
+
+function JACC.record_event(ev::AMDGPU.HIP.HIPEvent,
+        stream::AMDGPU.HIP.HIPStream)
+    ev.stream = stream.stream
+    AMDGPU.HIP.record(ev)
+    return ev
+end
+
+function JACC.stream_wait_event(stream::AMDGPU.HIP.HIPStream,
+        ev::AMDGPU.HIP.HIPEvent)
+    AMDGPU.HIP.hipStreamWaitEvent(stream.stream, ev.handle, Cuint(0))
+    return nothing
+end
+
+function JACC.event_synchronize(ev::AMDGPU.HIP.HIPEvent)
+    AMDGPU.HIP.synchronize(ev)
+    return nothing
+end
+
+JACC.event_elapsed(a::AMDGPU.HIP.HIPEvent, b::AMDGPU.HIP.HIPEvent) =
+    Float64(AMDGPU.HIP.elapsed(a, b))
+
 function JACC.synchronize(::AMDGPUBackend; stream = default_stream())
     AMDGPU.synchronize(stream)
 end

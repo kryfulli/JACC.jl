@@ -1,9 +1,10 @@
 # Stream events: device timestamps and device-side ordering between streams.
 #
-# A backend with native events (CUDA) overloads the four `(backend, ...)` /
-# event-typed methods below in its extension. Every other backend gets the
-# host fallback, `HostEvent`, so code written against this API runs unchanged
-# everywhere — only less precise, and with host-side ordering:
+# A backend with native events (CUDA, AMDGPU) overloads the four
+# `(backend, ...)` / event-typed methods below in its extension. Every other
+# backend gets the host fallback, `HostEvent`, so code written against this
+# API runs unchanged everywhere — only less precise, and with host-side
+# ordering:
 #
 #   record_event       stamps the host clock (no device ordering — the work
 #                      enqueued before it may still be running);
